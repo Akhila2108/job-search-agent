@@ -1,6 +1,12 @@
+import os
+
 import requests
+from dotenv import load_dotenv
+
+load_dotenv()
 
 JOBLENS_API_URL = "https://joblens-j6mq.onrender.com/api/v1/analyze"
+TAVILY_API_URL = "https://api.tavily.com/search"
 
 
 def match_resume_to_jd(resume_text: str, job_description: str) -> dict:
@@ -34,6 +40,42 @@ def match_resume_to_jd(resume_text: str, job_description: str) -> dict:
         return {"error": str(exception)}
 
 
+def web_search_company(company_name: str) -> dict:
+    try:
+        response = requests.post(
+            TAVILY_API_URL,
+            json={
+                "api_key": os.environ.get("TAVILY_API_KEY"),
+                "query": f"{company_name} company news",
+                "max_results": 3,
+            },
+            timeout=15,
+        )
+
+        if response.status_code == 200:
+            data = response.json()
+            results = [
+                {
+                    "title": item.get("title"),
+                    "url": item.get("url"),
+                    "content": item.get("content"),
+                }
+                for item in data.get("results", [])
+            ]
+            return {"company": company_name, "results": results}
+
+        try:
+            error_detail = response.json()
+        except ValueError:
+            error_detail = response.text
+        return {"error": error_detail}
+
+    except requests.Timeout:
+        return {"error": "Company search timed out, please retry"}
+    except Exception as exception:
+        return {"error": str(exception)}
+
+
 if __name__ == "__main__":
     sample_resume = """
     Akhil Agorakala
@@ -57,3 +99,6 @@ if __name__ == "__main__":
 
     result = match_resume_to_jd(sample_resume, sample_job_description)
     print(result)
+
+    company_result = web_search_company("Stripe")
+    print(company_result)
