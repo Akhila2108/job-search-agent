@@ -8,6 +8,17 @@ load_dotenv()
 JOBLENS_API_URL = "https://joblens-j6mq.onrender.com/api/v1/analyze"
 TAVILY_API_URL = "https://api.tavily.com/search"
 
+SALARY_RANGES = {
+    "Backend Engineer": "$95,000 - $150,000",
+    "Frontend Engineer": "$90,000 - $145,000",
+    "Full Stack Engineer": "$95,000 - $155,000",
+    "Software Engineer": "$95,000 - $150,000",
+    "Data Engineer": "$100,000 - $160,000",
+    "Machine Learning Engineer": "$115,000 - $180,000",
+    "DevOps Engineer": "$105,000 - $165,000",
+    "Cloud Engineer": "$100,000 - $160,000",
+}
+
 
 def match_resume_to_jd(resume_text: str, job_description: str) -> dict:
     try:
@@ -76,6 +87,29 @@ def web_search_company(company_name: str) -> dict:
         return {"error": str(exception)}
 
 
+def lookup_salary_range(role: str, location: str) -> dict:
+    try:
+        role_lower = role.lower()
+        for known_role, salary_range in SALARY_RANGES.items():
+            known_role_lower = known_role.lower()
+            if known_role_lower in role_lower or role_lower in known_role_lower:
+                return {
+                    "role": role,
+                    "location": location,
+                    "salary_range": salary_range,
+                    "note": "This is estimate data, not live market data. A future version will use real-time web search for more accurate figures.",
+                }
+
+        return {
+            "role": role,
+            "location": location,
+            "salary_range": "$85,000 - $150,000",
+            "note": "This is a generic estimate since the specific role wasn't in the dataset, not live market data. A future version will use real-time web search for more accurate figures.",
+        }
+    except Exception as exception:
+        return {"error": str(exception)}
+
+
 if __name__ == "__main__":
     sample_resume = """
     Akhil Agorakala
@@ -102,3 +136,6 @@ if __name__ == "__main__":
 
     company_result = web_search_company("Stripe")
     print(company_result)
+
+    salary_result = lookup_salary_range("Backend Engineer", "Remote")
+    print(salary_result)
