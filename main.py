@@ -1,0 +1,31 @@
+from typing import Optional
+
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+from agent import run_agent
+
+app = FastAPI()
+
+
+class ChatRequest(BaseModel):
+    message: Optional[str] = None
+
+
+@app.post("/chat")
+def chat(request: ChatRequest):
+    if not request.message or not request.message.strip():
+        raise HTTPException(status_code=400, detail="The 'message' field is required and cannot be empty.")
+
+    response = run_agent(request.message)
+    return {"response": response}
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000)
