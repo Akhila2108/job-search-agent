@@ -18,8 +18,8 @@ def chat(request: ChatRequest):
     if not request.message or not request.message.strip():
         raise HTTPException(status_code=400, detail="The 'message' field is required and cannot be empty.")
 
-    response = run_agent(request.message)
-    return {"response": response}
+    answer, trace = run_agent(request.message)
+    return {"response": answer, "trace": trace}
 
 
 @app.get("/health")

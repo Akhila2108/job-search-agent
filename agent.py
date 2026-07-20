@@ -105,11 +105,26 @@ AVAILABLE_FUNCTIONS = {
 MAX_ITERATIONS = 5
 
 
-def run_agent(user_message: str) -> str:
+def summarize_result(tool_name: str, result: dict) -> str:
+    if isinstance(result, dict) and "error" in result:
+        return f"error: {result['error']}"
+
+    if tool_name == "match_resume_to_jd":
+        return f"match_score: {result.get('match_score')}"
+    if tool_name == "web_search_company":
+        return f"{len(result.get('results', []))} results found"
+    if tool_name == "lookup_salary_range":
+        return result.get("salary_range")
+
+    return str(result)
+
+
+def run_agent(user_message: str) -> tuple[str, list]:
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": user_message},
     ]
+    trace = []
 
     for _ in range(MAX_ITERATIONS):
         response = client.chat.completions.create(
@@ -121,7 +136,7 @@ def run_agent(user_message: str) -> str:
         message = response.choices[0].message
 
         if not message.tool_calls:
-            return message.content
+            return message.content, trace
 
         messages.append(message)
 
@@ -159,8 +174,16 @@ def run_agent(user_message: str) -> str:
                     "content": json.dumps(result),
                 }
             )
+            trace.append(
+                {
+                    "step": len(trace) + 1,
+                    "tool": function_name,
+                    "arguments": arguments,
+                    "result_summary": summarize_result(function_name, result),
+                }
+            )
 
-    return "The agent could not complete the request in a reasonable number of steps."
+    return "The agent could not complete the request in a reasonable number of steps.", trace
 
 
 if __name__ == "__main__":
@@ -175,5 +198,8 @@ if __name__ == "__main__":
 
     test_message = f"""I have an interview at Stripe for a Backend Engineer role — how does my resume stack up, and what should I expect on comp? My resume: {sample_resume}"""
 
-    answer = run_agent(test_message)
+    answer, trace = run_agent(test_message)
+    print("Answer:")
     print(answer)
+    print("\nTrace:")
+    print(json.dumps(trace, indent=2))
